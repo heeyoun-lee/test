@@ -21,3 +21,37 @@
 |---|---|---|---|
 | 참고 | `C:\Users\이희윤\lab\module\app\catalog\templatetags\member.py:24-25` | 할인율이 0이면 등급과 상관없이 정가를 그대로 돌려줍니다. 운영팀이 골드를 0%로 두면 2,995원은 2,995원이 되지만, P2를 글자 그대로 적용하면 2,990원입니다. 지금 설정(10%)과 예정 설정(15%)에는 영향이 없습니다. | 고치지 않아도 됩니다. 0%를 쓸 계획이 있으면 어느 값이 맞는지 운영팀에 확인합니다. |
 | 참고 | `C:\Users\이희윤\lab\module\app\notes\FEATURE_MAP.md:48` | 머리글이 이제 `member.py`를 불러오는데, 「모든 화면이 머리글의 회원 등급 선택과 함께 열린다」(F-COMMON-002) 행에는 이 파일이 없습니다. 36행 F-PRICING-008의 `member.py:member_price`에도 「공용」 표시가 빠져 있습니다. 16행 파일 표에는 「공용」이 있어 선별 실행에는 지장이 없습니다. | 48행에 `catalog/templatetags/member.py`를 더하고, 36행에 「공용」을 붙입니다. |
+
+---
+
+# 두 번째 리뷰 — `code-review` 절차 (`baseline-2..fixed-2`, 커밋 `5e5371e`)
+
+**결론: Standards와 Spec 모두 필수 수정은 없고, 참고만 Standards 2건 · Spec 2건이다.**
+
+## Standards (`CLAUDE.md` + smell baseline)
+
+**필수 수정: 없음**
+
+| # | 파일:줄 | 참고: 문제 | 근거 | 고칠 방법 |
+|---|---|---|---|---|
+| S1 | `notes/FEATURE_MAP.md:40` (+36 · 39줄) | F-PRICING-002 행의 `catalog/templatetags/member.py:member_price`에만 「공용」이 빠졌다. `member_price`가 새로 부르는 `discount_rate`도 F-PRICING-008 · 001 · 002 행에는 없고, 003 · 005 행에도 없다(004 · 006 · 007 · COMMON-002 행에는 있다) | `CLAUDE.md` 「공통 규칙」 매핑 유지. `member.py`는 「공용」 표에 있어 선별 실행 결과는 달라지지 않는다 | 메인 대화가 40줄에 「공용」을 붙인다. 원하면 `discount_rate`도 같은 행들에 적는다 |
+| S2 | `catalog/shop_views.py:7`, `catalog/templatetags/member.py:14-27` | 뷰가 템플릿 태그 모듈에서 가격 규칙을 가져온다. 냄새 가능성(판단 사항): 업무 규칙이 화면 계층에 놓여 있다. 제약 2의 "화면 코드(뷰·템플릿)"에 템플릿 태그가 드는지로 읽으면 10원 버림(27줄)의 위치도 해석이 갈릴 수 있다 | 검증 기준 「원인 분석 추천안」이 이 파일을 한 곳으로 정했고 규칙은 한 곳에만 있다. 위반으로 보지 않는다 | 지금은 그대로 둔다. 옮긴다면 `catalog/pricing.py` 같은 도메인 모듈에 두고 필터는 그것을 부르게 한다 |
+
+## Spec (`request-2.md` · `rules-2.md` · `CONTRACT-2.md`)
+
+**필수 수정: 없음**
+
+- P1~P4: 상품 목록 · 상세 · 장바구니 · 주문이 모두 `member_price` 하나를 쓰고, 배너는 `discount_rate`를 쓴다. 할인율이 0이면 정가를 그대로 돌려준다(`member.py:24-25`).
+- 제약 1~4: 설정 참조는 `member.py:17` 한 곳이다. 화면 코드에 할인 숫자 · 문구가 없다. `bakery/settings.py`는 바뀌지 않았고 금액 표시 형식도 그대로다.
+- 범위: 바뀐 앱 파일은 「수정 파일」 3개뿐이다. 나머지는 `notes/` 2개이고 테스트 · 하네스 · 문서 변경은 없다.
+
+아래 두 건은 지금 설정값 `{"basic": 0, "gold": 10}`에서는 드러나지 않는다. 코드를 읽어 판단했고 실행해 보지는 않았다.
+
+| # | 파일:줄 | 참고: 문제 | 근거 | 고칠 방법 |
+|---|---|---|---|---|
+| P-1 | `catalog/templatetags/member.py:23-27`, `catalog/shop_views.py:63,82` | 설정의 `basic` 값을 0이 아니게 바꾸면 일반 등급의 장바구니 · 주문에 할인이 적용된다. 상세 · 목록은 회원가 칸이 없어 정가만 보여 화면이 어긋난다. 전에는 장바구니 · 주문이 일반 등급에 늘 정가를 썼다 | `rules-2.md` P1, 제약 1 | 고칠 필요는 낮다. 운영팀이 `basic`은 0으로 둔다는 전제를 확인하는 정도면 된다 |
+| P-2 | `templates/partials/header_extra.html:11` | 골드 할인율이 0이면 배너가 「골드 회원 0% 할인」이 된다 | P4는 지키므로 명세 위반은 아니다 | 필요해지면 할인율이 0일 때 배너를 숨긴다 |
+
+## 검사
+
+`check.py 2`를 HEAD에서 돌렸다(`fixed-2..HEAD` 사이에 `catalog/` · `templates/` · `bakery/` · `harness/` 변경 없음). 회귀 7개 중 7개, 재현 3개 중 3개 통과. `--label after`는 돌리지 않아 `[범위]` 줄은 없고, 범위는 `git diff --stat`으로 확인했다.
